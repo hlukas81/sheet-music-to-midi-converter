@@ -107,6 +107,25 @@ class MidiTests(unittest.TestCase):
         s["roles"]["harmony1"] = "missing"
         with self.assertRaises(ValueError): midi.validate(s)
 
+    def test_velocity_combined_and_split(self):
+        s = fixture()
+        s["tracks"][0]["notes"][0]["velocity"] = 64
+        s["tracks"][1]["notes"][0]["velocity"] = 96
+        _, combined = decode(midi.encode(s))
+        _, split = decode(midi.encode(s, {"a"}))
+        self.assertIn((960, 0x90, 60, 64), combined[1])
+        self.assertIn((0, 0x91, 40, 96), combined[2])
+        self.assertIn((1920, 0x80, 60, 0), combined[1])
+        self.assertEqual(split, combined[:2])
+
+    def test_invalid_velocity(self):
+        for value in (0, 128, -1, True, 64.0, "64", None):
+            with self.subTest(value=value):
+                s = fixture()
+                s["tracks"][0]["notes"][0]["velocity"] = value
+                with self.assertRaises(ValueError):
+                    midi.validate(s)
+
     def test_vlq(self):
         self.assertEqual(midi.vlq(128), b"\x81\x00")
         self.assertEqual(midi.vlq(0x0fffffff), b"\xff\xff\xff\x7f")
