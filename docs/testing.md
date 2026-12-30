@@ -1,3 +1,0 @@
-# Maintainer notes (not runtime context)
-
-Run `python -m unittest discover -s tests -v` from repository root. Tests use synthetic event fixtures, no third-party packages, no external network, no protected score. Structural checks cannot certify OMR accuracy. Next: benchmark against original/user-provided or verified public-domain scores, including hymns, voice crossing, rests, pickup, tuplets, multipage continuation, and repeats. Record recognition errors against independently verified note and timing ground truth. Do not report model accuracy before testing real images. Review scripts before execution; no user score or MIDI belongs in Git. Keep the entry point short and add conditional layers only when needed.
