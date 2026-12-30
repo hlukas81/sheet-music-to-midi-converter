@@ -5,33 +5,37 @@ import re
 import struct
 import sys
 from pathlib import Path
+from typing import Any
 
 ROLES = {"melody": "Melody", "harmony1": "Harmony1", "harmony2": "Harmony2",
          "harmony3": "Harmony3", "bass": "Bass"}
 CHANNELS = [n for n in range(16) if n != 9]
 MAX_TICK = 0x0FFFFFFF
 
-def require(ok, message):
+Score = dict[str, Any]
+Event = tuple[int, int, bytes]
+
+def require(ok: object, message: str) -> None:
     if not ok:
         raise ValueError(message)
 
-def integer(value, lo, hi, field):
+def integer(value: Any, lo: int, hi: int, field: str) -> int:
     require(type(value) is int and lo <= value <= hi, f"Invalid {field}: expected integer {lo}..{hi}")
     return value
 
-def fields(obj, mandatory, optional=()):
+def fields(obj: Any, mandatory: tuple[str, ...], optional: tuple[str, ...] = ()) -> None:
     require(isinstance(obj, dict), "Expected object")
     require(set(mandatory) <= obj.keys() <= set(mandatory) | set(optional),
             f"Invalid fields; expected {mandatory}, optionally {optional}")
 
-def sequence(value, field):
+def sequence(value: Any, field: str) -> list[Any]:
     require(isinstance(value, list), f"{field} must be a list")
     return value
 
-def label(value, field):
+def label(value: Any, field: str) -> None:
     require(isinstance(value, str) and 0 < len(value.strip()) <= 200, f"Invalid {field}")
 
-def validate(score):
+def validate(score: Any) -> Score:
     fields(score, ("version", "title", "ppq", "end_tick", "tempo", "meter", "tracks",
                    "unresolved", "source_reviewed"), ("key", "roles"))
     integer(score["version"], 1, 1, "version")
@@ -74,7 +78,7 @@ def validate(score):
         label(track["name"], "track name")
         require(track["id"] not in ids, "Duplicate track ID")
         ids.add(track["id"])
-        intervals = {}
+        intervals: dict[int, list[tuple[int, int]]] = {}
         for note in sequence(track["notes"], "notes"):
             fields(note, ("tick", "duration", "pitch", "source"), ("velocity",))
             t = integer(note["tick"], 0, end - 1, "note tick")
@@ -101,7 +105,7 @@ def validate(score):
     require(len(set(roles.values())) == len(roles), "One track cannot map to multiple roles")
     return score
 
-def vlq(n):
+def vlq(n: int) -> bytes:
     integer(n, 0, MAX_TICK, "MIDI delta")
     result = [n & 127]
     while n >> 7:
@@ -109,10 +113,10 @@ def vlq(n):
         result.insert(0, (n & 127) | 128)
     return bytes(result)
 
-def meta(kind, data):
+def meta(kind: int, data: bytes) -> bytes:
     return bytes([255, kind]) + vlq(len(data)) + data
 
-def chunk(events, end, name):
+def chunk(events: list[Event], end: int, name: str) -> bytes:
     ordered = [(0, -1, meta(3, name.encode("utf-8")))] + events
     ordered.sort(key=lambda e: (e[0], e[1]))
     last = 0
@@ -123,10 +127,10 @@ def chunk(events, end, name):
     data.extend(vlq(end - last) + meta(47, b""))
     return b"MTrk" + struct.pack(">I", len(data)) + bytes(data)
 
-def encode(score, selected=None):
+def encode(score: Score, selected: set[str] | None = None) -> bytes:
     validate(score)
     end = score["end_tick"]
-    conductor = []
+    conductor: list[Event] = []
     for e in score["tempo"]:
         conductor.append((e["tick"], 0, meta(81, e["us_per_quarter"].to_bytes(3, "big"))))
     for e in score["meter"]:
@@ -137,7 +141,7 @@ def encode(score, selected=None):
     for channel, track in zip(CHANNELS, score["tracks"]):
         if selected is not None and track["id"] not in selected:
             continue
-        events = []
+        events: list[Event] = []
         for n in track["notes"]:
             events.append((n["tick"], 1, bytes([0x90 | channel, n["pitch"], n.get("velocity", 80)])))
             events.append((n["tick"] + n["duration"], 0, bytes([0x80 | channel, n["pitch"], 0])))
@@ -145,14 +149,14 @@ def encode(score, selected=None):
     require(len(chunks) > 1, "No selected tracks")
     return b"MThd" + struct.pack(">IHHH", 6, 1, len(chunks), score["ppq"]) + b"".join(chunks)
 
-def export(score, output, combined, roles):
+def export(score: Score, output: str | Path, combined: bool, roles: list[str]) -> list[Path]:
     validate(score)
     require(combined or roles, "Choose --combined or --parts")
     require(len(roles) == len(set(roles)), "Duplicate selected role")
     mapping = score.get("roles", {})
     require(all(r in mapping for r in roles), "Selected role not available")
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", score["title"]).strip("_-")[:80] or "Score"
-    files = {}
+    files: dict[str, bytes] = {}
     if combined:
         files[stem + "_Combined.mid"] = encode(score)
     for role in roles:
@@ -166,10 +170,10 @@ def export(score, output, combined, roles):
             f.write(data)
     return [output / n for n in files]
 
-def load(path):
+def load(path: str | Path) -> Any:
     path = Path(path)
     require(path.stat().st_size <= 16_000_000, "Score JSON exceeds 16 MB")
-    def unique(pairs):
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         obj = {}
         for k, v in pairs:
             require(k not in obj, f"Duplicate JSON field: {k}")
@@ -177,7 +181,7 @@ def load(path):
         return obj
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("validate")
@@ -202,3 +206,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
