@@ -76,10 +76,11 @@ def validate(score):
         ids.add(track["id"])
         intervals = {}
         for note in sequence(track["notes"], "notes"):
-            fields(note, ("tick", "duration", "pitch", "source"))
+            fields(note, ("tick", "duration", "pitch", "source"), ("velocity",))
             t = integer(note["tick"], 0, end - 1, "note tick")
             length = integer(note["duration"], 1, end - t, "note duration")
             pitch = integer(note["pitch"], 0, 127, "pitch")
+            integer(note.get("velocity", 80), 1, 127, "velocity")
             source = note["source"]
             fields(source, ("page", "system", "measure"))
             integer(source["page"], 1, 1000000, "source page")
@@ -138,7 +139,7 @@ def encode(score, selected=None):
             continue
         events = []
         for n in track["notes"]:
-            events.append((n["tick"], 1, bytes([0x90 | channel, n["pitch"], 80])))
+            events.append((n["tick"], 1, bytes([0x90 | channel, n["pitch"], n.get("velocity", 80)])))
             events.append((n["tick"] + n["duration"], 0, bytes([0x80 | channel, n["pitch"], 0])))
         chunks.append(chunk(events, end, track["name"]))
     require(len(chunks) > 1, "No selected tracks")
