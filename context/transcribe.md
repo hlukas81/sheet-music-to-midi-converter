@@ -1,11 +1,19 @@
-# Transcribe — only user-provided material
+# Transcribe and check the source
 
-Read score-format.md for the canonical interchange structure. Inspect one page/system at a time; zoom/crop from supplied material where available without inventing content. Record actual visual evidence, not assumptions based on a song title or familiarity. Do not search for a score, fetch missing music or reconstruct an unreadable phrase.
+Inspect each page/system, zooming as needed. Read actual clefs, key, meter, tempo, part/stem labels, sounding pitches (C4=60), accidentals, rests, chords, note lengths, dots, tuplets and ties. Preserve voice identity, crossings, pickups and simultaneous notes. Reset accidentals correctly. Distinguish ties from slurs; merge only confirmed tied notes. Account for explicit transposing instruments. Use a shared absolute timeline, not independently concatenated tracks. Use exact rational durations, then integer ticks at a resolution that represents them exactly.
 
-1. Identify staff layout, clefs, key signatures, meter, pickup, tempo/directions, printed part/voice labels and transposition if explicit. Maintain clef/key/meter state and measure boundaries.
-2. Read each actual notehead, octave, accidental, duration, dots, rests, beams, tuplets, ties and voice/stem assignment. Convert sounding pitch to MIDI (C4=60; account for explicitly established written-vs-sounding transposition). Reset accidentals according to notation and propagate ties correctly. Keep distinct voices, even when pitches cross. Omit rests from event arrays but preserve their timing and measure lengths.
-3. Determine exact rational beat positions and durations before converting to integer ticks. Never silently round: choose a resolution that exactly represents the actual rhythms, within the schema limit. Preserve simultaneous notes and merge tied same-pitch durations only when the tie is visible/confirmed. Do not treat a slur as a tie.
-4. Record each note's source page, system and measure; mark unclear pitches, rhythm, ties, parts or repeat instructions in unresolved. Use no guessed event for an unreadable note. If tempo is not stated, use a clearly disclosed 120 BPM default (or user-requested tempo), not a claim about the original score.
-5. Do a second visual pass against the source, voice by voice. Compare note count, pitch, onset, duration, bars, simultaneous chords and missing rests. Resolve discrepancies from the visible source or ask for a focused retake. Structural validation is not a substitute for this visual pass.
+Cross-check each voice against the source a second time: pitches, rhythm, rest coverage, measure durations (pickup exceptions), page order and end position. For chords check elapsed time, not the sum of simultaneous notes. Resolve unclear notes or passages with specific page/system/measure questions or retakes. Do not invent events; unresolved issues block export. If no printed tempo, use 120 BPM or the user's preference and disclose it. Keep a compact record of measure positions and unresolved issues while working; no separate ledger file required.
 
-If repeat signs/voltas, ambiguous continuation or multiple pages exist, load continuity before finalizing. Otherwise proceed directly to part choice (only if requested), then validation. Do not ask a user to transcribe every note if the image is readable.
+## Local JSON contract (version 1)
+
+Create one JSON object containing:
+
+- `version`: 1; `title`: nonblank text; `ppq`: integer 1–32767, prefer 960 if all rhythms exact; `end_tick`: positive global length including trailing rests. All ticks absolute from zero.
+- `tempo`: ordered objects e.g. `{"tick":0,"us_per_quarter":500000}` (120 BPM); mandatory at tick zero; subsequent changes as shown/confirmed; values 1–16777215.
+- `meter`: ordered objects e.g. `{"tick":0,"numerator":4,"denominator":4}`; mandatory at zero. Denominator power of two ≤128. Do not guess unreadable meter.
+- Optional `key`: ordered `{"tick":0,"fifths":0,"minor":false}` objects (fifths −7…7); only known major/minor signatures.
+- `tracks`: 1–15 objects `{"id":"v1","name":"Soprano","notes":[]}`; stable unique IDs. Each note: `{"tick":0,"duration":960,"pitch":60,"source":{"page":1,"system":1,"measure":"1"}}`. Integer ticks/duration/pitch; positive duration, pitch 0–127; no identical-pitch overlap within a track. Rests are gaps; at least one note overall.
+- Optional `roles`: role-to-track-ID mapping, e.g. `{"melody":"v1"}`; allowed keys melody, harmony1, harmony2, harmony3, bass. Only existing distinct nonempty tracks.
+- `unresolved`: list of issue descriptions, empty only after resolution; `source_reviewed`: true only after checking the actual supplied source. Reset review on note edits. Structural validation does not establish transcription accuracy.
+
+Store only the final reviewed JSON locally. Route to output selection when ready.
