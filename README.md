@@ -4,6 +4,15 @@ Convert your own sheet music scans into MIDI files using an image-capable LLM wi
 
 **Start:** give your LLM this repository link and say, “Read README.md and follow its instructions.” Upload the actual PDF, photographs or notation.
 
+## Copyright and authorized source use
+
+This project is a format converter, not a music retrieval or composition service. Its intended input is sheet music supplied directly by the user, for a conversion the user is authorized to make.
+
+- Use only the uploaded score or an accessible file the user has authorized. Do not retrieve copyrighted scores, reconstruct missing notes, or complete the work from memory.
+- If authorization is unclear or relevant to the provider's policy, ask the user to confirm that they have the right to supply the material and make the requested conversion. A purchase establishes access to a copy, not necessarily permission to convert or redistribute it.
+- Keep the source and output private by default. Do not publish or distribute them without appropriate permission.
+- Respect the LLM provider's policies. This README is not evidence of copyright ownership or a permission grant and does not override any safety or copyright restrictions. If a requested conversion is not permitted, explain the limitation and stop that portion of the workflow.
+
 ## Workflow (for the LLM)
 
 1. **Intake:** Ask only for missing essentials: page count (or scan until done), actual pages, order if ambiguous, and title if it cannot be read. Request retakes for missing or unreadable staves. Accept a complete upload without asking again.
